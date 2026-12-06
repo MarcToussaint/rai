@@ -968,6 +968,8 @@ void rai::Frame::setAutoLimits() {
         maxsize += 2.*from->radius();
       } else if(from->type()==rai::ST_cylinder || from->type()==rai::ST_ssCylinder) {
         maxsize += from->size(0)+2.*from->size(1);
+      } else if((from->type()==rai::ST_ssCvx || from->type()==rai::ST_mesh) && from->_mesh && from->_mesh->V.N) {
+        maxsize += 2.*from->_mesh->getRadius(); //size only holds the sweep radius for these
       } else {
         maxsize += absMax(from->size);
       }
@@ -979,6 +981,8 @@ void rai::Frame::setAutoLimits() {
         maxsize += 2.*to->radius();
       } else if(to->type()==rai::ST_cylinder || to->type()==rai::ST_ssCylinder) {
         maxsize += to->size(0)+2.*to->size(1);
+      } else if((to->type()==rai::ST_ssCvx || to->type()==rai::ST_mesh) && to->_mesh && to->_mesh->V.N) {
+        maxsize += 2.*to->_mesh->getRadius(); //size only holds the sweep radius for these
       } else {
         maxsize += absMax(to->size);
       }

@@ -389,7 +389,7 @@ typedef rai::Array<byteA>   byteAA;
 
 namespace rai { struct String; }
 typedef rai::Array<rai::String> strA;
-typedef rai::Array<rai::String> strAA;
+typedef rai::Array<rai::Array<rai::String>> strAA;
 typedef rai::Array<rai::String> StringA;
 typedef rai::Array<StringA> StringAA;
 typedef rai::Array<rai::String*> StringL;

@@ -784,7 +784,7 @@ rai::Frame* KOMO::addContactForceFrame(const arr& times, str obj, str from, doub
 
   //create a stable POA frame as geometric DOF, attached to obj, with z becoming the contact normal
   str poa_name = STRING("poa_" <<obj <<"_" <<from <<"_" <<times(0));
-  rai::Frame *f_poa = addFrameDof(poa_name, obj, rai::JT_free, true);
+  rai::Frame *f_poa = addFrameDof(poa_name, obj, rai::JT_free, false);
 
   //initialize using pair collision geometry
   rai::Transformation initPose;

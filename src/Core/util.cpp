@@ -1365,7 +1365,7 @@ struct GnuplotServer {
   uint count=0;
   GnuplotServer():gp(nullptr) {
     bool persist=false;
-    if(!persist) gp=popen("env gnuplot 2> /dev/null", "w");
+    if(!persist) gp=popen("env -u GTK_PATH -u GTK_EXE_PREFIX -u GIO_MODULE_DIR -u GDK_PIXBUF_MODULE_FILE -u GDK_PIXBUF_MODULEDIR -u GTK_IM_MODULE_FILE gnuplot", "w");
     else         gp=popen("env gnuplot -persist 2> /dev/null", "w");
     CHECK(gp, "could not open gnuplot pipe");
   }
