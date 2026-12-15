@@ -21,7 +21,7 @@ enum ForceExchangeType : int { FXT_none=-1, FXT_poa=0, FXT_wrench=1, FXT_force, 
 
 ///Description of a ForceExchange
 struct ForceExchangeDof : Dof, NonCopyable {
-  Frame& a, &b;
+  Frame &a, &b; //a=onto, b=from
   ForceExchangeType type;
   double scale=1.;
   // double force_to_torque = 0.;

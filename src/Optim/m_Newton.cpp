@@ -102,7 +102,8 @@ OptNewton::StopCriterion OptNewton::step() {
           }
         }
       } else NIY;
-      if(opt->verbose>5) cout <<"  boundActive:" <<boundActive;
+      if(opt->verbose>3) cout <<"  #activeBounds:" <<nActiveBounds <<std::flush;
+      // if(opt->verbose>1) cout <<"  boundActive:" <<boundActive;
     }
   }
 #endif
@@ -183,7 +184,8 @@ OptNewton::StopCriterion OptNewton::step() {
     if(opt->verbose>1) cout <<"  alpha:" <<std::setw(11) <<alpha <<std::flush;
     y = x + alpha*Delta;
     if(opt->verbose>5) cout <<"  y:" <<y;
-    boundClip(y, bounds);
+    uint nClipped = boundClip(y, bounds);
+    if(nClipped && opt->verbose>1) cout <<"  clipped:" <<nClipped <<std::flush;
     timeEval -= cpuTime();
 #ifdef NewtonLazyLineSearchMode
     fy = f(NoArr, NoArr, y);  evals++;

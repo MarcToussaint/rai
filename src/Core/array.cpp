@@ -1880,6 +1880,18 @@ arr SparseMatrix::getSparseRow(uint i) const {
   return v;
 }
 
+arr SparseMatrix::getDenseColumns(uintA& sel_cols) const {
+  CHECK(cols.N, "you need to setupRowsCols() first");
+  arr X = zeros(Z.d0, sel_cols.N);
+  for(uint i=0;i<sel_cols.N;i++){
+    uintA& c = cols(sel_cols(i));
+    for(uint k=0; k<c.d0; k++) {
+      X(c(k, 0), i) += Z.elem(c(k, 1));
+    }
+  }
+  return X;
+}
+
 void SparseVector::setFromDense(const arr& x) {
   CHECK_EQ(x.nd, 1, "");
   CHECK(&Z!=&x, "can't initialize from yourself");
@@ -2049,8 +2061,8 @@ arr SparseMatrix::B_A(const arr& B) const {
 
 #else //RAI_EIGEN
 
-arr SparseMatrix::At_x(const arr& x) { NICO }
-arr SparseMatrix::At_A() { NICO }
+arr SparseMatrix::At_x(const arr& x, bool transpose) const { NICO }
+arr SparseMatrix::At_A() const { NICO }
 arr SparseMatrix::A_B(const arr& B) const { NICO }
 arr SparseMatrix::B_A(const arr& B) const { NICO }
 

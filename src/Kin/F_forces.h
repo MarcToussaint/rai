@@ -41,7 +41,7 @@ struct F_HingeXTorque : Feature {
   uint dim_phi(const FrameL& F) { return 1; }
 };
 
-struct F_TotalForce : Feature {
+struct F_TotalForce : Feature { //TODO rename to TotalExchangeForces
   arr gravity;
   F_TotalForce(const arr& _gravity={9.81}) : gravity(_gravity) {}
   virtual void phi2(arr& y, arr& J, const FrameL& F);

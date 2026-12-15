@@ -1973,13 +1973,15 @@ bool checkJacobian(VectorFunction f, const arr& x, double tolerance, double eps,
 #endif
 }
 
-void boundClip(arr& y, const arr& bounds) {
+uint boundClip(arr& y, const arr& bounds) {
+  uint n=0;
   if(bounds.N) {
     for(uint i=0; i<y.N; i++) if(bounds(1,i)>=bounds(0,i)) {
-        if(y.elem(i)>bounds(1,i)) y.elem(i) = bounds(1,i);
-        if(y.elem(i)<bounds(0,i)) y.elem(i) = bounds(0,i);
+        if(y.elem(i)>bounds(1,i)) { y.elem(i) = bounds(1,i); n++; }
+        if(y.elem(i)<bounds(0,i)) { y.elem(i) = bounds(0,i); n++; }
       }
   }
+  return n;
 }
 
 bool boundCheck(const arr& x, const arr& bounds, double eps, bool verbose) {

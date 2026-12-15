@@ -445,7 +445,7 @@ arr finiteDifference_jacobian(VectorFunction f, const arr& x0, const arr& y0, do
 bool checkGradient(ScalarFunction f, const arr& x, double tolerance, double eps=1e-8, bool verbose=false);
 bool checkHessian(ScalarFunction f, const arr& x, double tolerance, double eps=1e-8, bool verbose=false);
 bool checkJacobian(VectorFunction f, const arr& x, double tolerance, double eps=1e-8, bool verbose=false, const StringA& featureNames= {});
-void boundClip(arr& y, const arr& bounds);
+uint boundClip(arr& y, const arr& bounds); ///< clips y into bounds; returns the number of clipped entries
 bool boundCheck(const arr& x, const arr& bounds, double eps=1e-3, bool verbose=true);
 
 double NNinv(const arr& a, const arr& b, const arr& Cinv);
@@ -699,6 +699,7 @@ struct SparseMatrix : SpecialArray {
   double& elem(uint i, uint j);
   double& addEntry(int i, int j);
   arr getSparseRow(uint i) const;
+  arr getDenseColumns(uintA& sel_cols) const;
   arr memRef() const { arr x; x.referTo(Z.p, Z.N); return x; }
   //construction
   void setFromDense(const arr& X);

@@ -462,6 +462,7 @@ arr F_EqCenterOfMass::phi(const FrameL& F){
     CHECK(f->inertia, "com feature only over masses");
 
     arr p = F_Position().eval({f});
+    CHECK(f->inertia->com.isZero, "not zero: " <<f->inertia->com);
 
     com += f->inertia->mass * p;
     M += f->inertia->mass;

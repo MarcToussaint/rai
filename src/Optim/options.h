@@ -46,7 +46,7 @@ struct OptOptions {
   RAI_PARAM("opt/", double, muLBDec, .2)
   RAI_PARAM("opt/", double, lambdaMax, -1.)
   RAI_PARAM("opt/", double, interiorPadding, 1e-2)
-  RAI_PARAM("opt/", bool,   boundedNewton, true)
+  RAI_PARAM("opt/", bool,   boundedNewton, false)
   RAI_PARAM_ENUM("opt/", OptMethod, method, M_AugmentedLag)
   RAI_PARAM("opt/", double, finiteDifference, -1.)
 };

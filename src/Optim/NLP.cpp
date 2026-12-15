@@ -109,7 +109,7 @@ bool NLP::checkJacobian(const arr& _x, double tolerance, double eps, const Strin
   };
   arr x(_x);
   if(x.N!=dimension) x = getInitializationSample();
-  return ::checkJacobian(F, x, tolerance, eps, 1, featureNames);
+  return ::checkJacobian(F, x, tolerance, eps, false, featureNames);
 }
 
 bool NLP::checkHessian(const arr& x, double tolerance, double eps) {

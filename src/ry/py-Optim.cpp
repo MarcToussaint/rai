@@ -456,7 +456,7 @@ void init_Optim(pybind11::module& m) {
 			    RAI_PARAM("opt/", double, muLBDec, .2)
 			    RAI_PARAM("opt/", double, lambdaMax, -1.)
 			    RAI_PARAM("opt/", double, interiorPadding, 1e-2)
-			    RAI_PARAM("opt/", bool,   boundedNewton, true)
+			    RAI_PARAM("opt/", bool,   boundedNewton, false)
 			    RAI_PARAM("opt/", rai::OptMethod, method, rai::M_AugmentedLag)
 			    RAI_PARAM("opt/", double, finiteDifference, -1.)
 #undef RAI_PARAM
@@ -485,7 +485,7 @@ void init_Optim(pybind11::module& m) {
   RAI_PARAM("opt/", double, muLBDec, .2)
   RAI_PARAM("opt/", double, lambdaMax, -1.)
   RAI_PARAM("opt/", double, interiorPadding, 1e-2)
-  RAI_PARAM("opt/", bool,   boundedNewton, true)
+  RAI_PARAM("opt/", bool,   boundedNewton, false)
   RAI_PARAM("opt/", rai::OptMethod, method, rai::M_AugmentedLag)
   RAI_PARAM("opt/", double, finiteDifference, -1.)
 #undef RAI_PARAM
@@ -516,7 +516,7 @@ void init_Optim(pybind11::module& m) {
 	   RAI_PARAM("opt/", double, muLBDec, .2)
 	   RAI_PARAM("opt/", double, lambdaMax, -1.)
 	   RAI_PARAM("opt/", double, interiorPadding, 1e-2)
-	   RAI_PARAM("opt/", bool,   boundedNewton, true)
+	   RAI_PARAM("opt/", bool,   boundedNewton, false)
 	   RAI_PARAM("opt/", rai::OptMethod, method, rai::M_AugmentedLag)
 	   RAI_PARAM("opt/", double, finiteDifference, -1.)
 #undef RAI_PARAM
