@@ -148,6 +148,27 @@ void KOMO_NLP::report(std::ostream& os, int verbose, const char* msg) {
 //  }
 }
 
+std::tuple<StringA, uintA> KOMO_NLP::getFeatureInfo(){
+  StringA names;
+  uintA blocks(0,2);
+  uint M=0;
+  for(shared_ptr<Objective>& c:komo.objectives) {
+    for(GroundedObjective* ob: c->groundings) {
+      uint d = ob->feat->dim(ob->frames);
+      int i = ob->objId;
+      uint t = ob->timeSlices.last();
+      CHECK_EQ(i, names.N, "");
+      for(uint j=0; j<d; j++) {
+        blocks.append(uintA{names.N, t});
+      }
+      M += d;
+    }
+    names.append(c->name);
+  }
+  CHECK_EQ(M, blocks.d0, "");
+  return std::tie(names, blocks);
+}
+
 arr KOMO_NLP::getInitializationSample() {
   komo.run_prepare(.01);
   return komo.x;

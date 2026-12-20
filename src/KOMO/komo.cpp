@@ -1893,7 +1893,8 @@ void KOMO::initFrameDof(rai::Frame* f, rai::Frame* q0Frame){
   // if(!boundCheck(f->joint->q0, f->joint->limits)) LOG(-1) <<"creation config is out of autoLimits!";
 }
 
-void KOMO::addForceExchangeDofs(const arr& times, Frame* fpoa, const char* onto, const char* from, rai::ForceExchangeType type, const arr& initPoa, const arr& initForce, double scale){
+void KOMO::addForceExchangeDofs(const arr& times, Frame* fpoa, const char* onto, const char* from,
+                                rai::ForceExchangeType type, const arr& initPoa, const arr& initForce, double scale){
   //skip doing it in world at all...
   uint ontoId = _getFrame(onto)->ID;
   uint fromId = _getFrame(from)->ID;

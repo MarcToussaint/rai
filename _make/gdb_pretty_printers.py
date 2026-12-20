@@ -88,6 +88,83 @@ class EnumPrinter:
         return str(self.val['x'])
 
 
+def _unique_ptr_get(u):
+    """Raw pointer held by a std::unique_ptr (libstdc++ or libc++), found as the first
+    pointer-typed member when descending its fields; None if not found."""
+    def search(v, depth):
+        t = v.type.strip_typedefs()
+        if t.code == gdb.TYPE_CODE_PTR:
+            return v
+        if depth > 6 or t.code not in (gdb.TYPE_CODE_STRUCT, gdb.TYPE_CODE_UNION):
+            return None
+        for f in t.fields():
+            if not f.is_base_class and not hasattr(f, 'bitpos'):  # static member
+                continue
+            try:
+                r = search(v[f], depth + 1)
+            except _ERR:
+                continue
+            if r is not None:
+                return r
+        return None
+    try:
+        return search(u, 0)
+    except _ERR:
+        return None
+
+
+def _array_jac(v):
+    """The attached Jacobian (rai::Array<double> value) of an array, or None."""
+    try:
+        ptr = _unique_ptr_get(v['jac'])
+    except _ERR:  # no 'jac' member
+        return None
+    if ptr is None or int(ptr) == 0:
+        return None
+    return ptr.dereference()
+
+
+_SPECIAL_NAMES = {'sparseVectorST': 'sparseVec', 'sparseMatrixST': 'sparse',
+                  'diagST': 'diag', 'RowShiftedST': 'rowShifted'}
+
+
+def _special_tag(v):
+    """' sparse' etc. if the array is a special (e.g. sparse) array, else ''."""
+    try:
+        sp = v['special']
+        if int(sp) == 0:
+            return ''
+        name = str(sp.dereference()['type']).split('::')[-1]
+        return ' ' + _SPECIAL_NAMES.get(name, name)
+    except _ERR:
+        return ''
+
+
+def _dims_str(v):
+    nd = int(v['nd'])
+    dims = [int(v['d0']), int(v['d1']), int(v['d2'])][:min(nd, 3)]
+    s = '<' + ' '.join(str(d) for d in dims) + '>'
+    if nd > 3:
+        s += ' (nd=%i)' % nd
+    return s
+
+
+def _sparse_elems(v):
+    """For a sparse matrix array: the (row,col) index pairs of its non-zeros (int pointer
+    into SparseMatrix::elems, 2 ints per non-zero), else None."""
+    try:
+        sp = v['special']
+        if int(sp) == 0 or str(sp.dereference()['type']).split('::')[-1] != 'sparseMatrixST':
+            return None
+        sm = sp.dereference().cast(gdb.lookup_type('rai::SparseMatrix'))
+        el = sm['elems']
+        if int(el['N']) < 2 * int(v['N']):
+            return None
+        return el['p']
+    except _ERR:
+        return None
+
+
 def _index_label(i, nd, d1, d2):
     if nd == 2:
         return '(%i,%i)' % (i // d1, i % d1)
@@ -103,17 +180,20 @@ class ArrayPrinter:
     @_safe
     def to_string(self):
         v = self.val
-        nd = int(v['nd'])
-        dims = [int(v['d0']), int(v['d1']), int(v['d2'])][:min(nd, 3)]
-        s = '<' + ' '.join(str(d) for d in dims) + '>'
-        if nd > 3:
-            s += ' (nd=%i)' % nd
+        s = _dims_str(v) + _special_tag(v)
         # inline preview for small numeric arrays
         N = int(v['N'])
         T = v['p'].type.target().strip_typedefs()
         if 0 < N <= 6 and T.code in (gdb.TYPE_CODE_FLT, gdb.TYPE_CODE_INT):
             p = v['p']
             s += ' [' + ' '.join('%.4g' % float(p[i]) for i in range(N)) + ']'
+        # attached Jacobian (autodiff)
+        J = _array_jac(v)
+        if J is not None:
+            try:
+                s += ' +J' + _dims_str(J) + _special_tag(J)
+            except _ERR:
+                s += ' +J'
         return s
 
     def children(self):
@@ -125,10 +205,18 @@ class ArrayPrinter:
         except _ERR:
             return
         yield ('N', v['N'])
+        elems = _sparse_elems(v)
         for i in range(min(N, MAX_CHILDREN)):
-            yield (_index_label(i, nd, d1, d2), p[i])
+            if elems is not None:  # sparse: label non-zeros by their (row,col)
+                label = '(%i,%i)' % (int(elems[2 * i]), int(elems[2 * i + 1]))
+            else:
+                label = _index_label(i, nd, d1, d2)
+            yield (label, p[i])
         if N > MAX_CHILDREN:
             yield _more(N - MAX_CHILDREN)
+        J = _array_jac(v)
+        if J is not None:
+            yield ('jac', J)
         for name in ('p', 'isReference', 'M', 'special'):
             yield (name, v[name])
 

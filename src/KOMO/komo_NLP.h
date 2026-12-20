@@ -26,6 +26,7 @@ struct KOMO_NLP : NLP {
   virtual void getFHessian(arr& H, const arr& x);
 
   virtual void report(ostream& os, int verbose, const char* msg=0);
+  virtual std::tuple<StringA, uintA> getFeatureInfo();
 };
 
 struct KOMO_Spline_NLP : NLP {

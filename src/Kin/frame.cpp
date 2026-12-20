@@ -1001,10 +1001,12 @@ void rai::Frame::setAutoLimits() {
   } else if(jointType==JT_circleZ){
     joint->limits = {-1.1, -1.1, 1.1, 1.1};
   } else if(jointType==JT_transXY || jointType==JT_transXYPhi) {
-    CHECK_EQ(from->type(), rai::ST_ssBox, "");
-    joint->limits = { -.5*from->size(0), -.5*from->size(1),
-                       .5*from->size(0),  .5*from->size(1)
-                    };
+    if(from->type() == rai::ST_ssBox){
+      joint->limits = { -.5*from->size(0), -.5*from->size(1),
+                       .5*from->size(0),  .5*from->size(1) };
+    }else{
+      joint->limits = { -10., -10., 10., 10. };
+    }
     if(jointType==JT_transXYPhi) joint->limits.append({-RAI_2PI, RAI_2PI});
   } else if(jointType==JT_hinge || (jointType>=JT_hingeX && jointType<=JT_hingeZ)) {
     joint->limits = {-RAI_2PI, RAI_2PI};

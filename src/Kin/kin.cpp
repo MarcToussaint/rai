@@ -3468,8 +3468,8 @@ double Configuration::dyn_energy(const arr& q_dot){
       double m=f->inertia->mass;
       double v = B.v.length();
       E += .5*m*v*v;
-      E += 9.81 * m * (f->ensure_X()*f->inertia->com).z;
       E += .5*(B.w*(I*B.w));
+      E += 9.81 * m * (f->ensure_X()*f->inertia->com).z;
     }
   return E;
 }

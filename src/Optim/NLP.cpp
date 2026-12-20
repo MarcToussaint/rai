@@ -415,6 +415,8 @@ NLP_Traced::NLP_Traced(const shared_ptr<NLP>& P) : P(P) {
   P->derived=this;
 }
 
+NLP_Traced::~NLP_Traced(){ log_file.close(); }
+
 void NLP_Traced::setTracing(bool _trace_x, bool _trace_errs, bool _trace_phi, bool _trace_J) {
   trace_x=_trace_x; trace_errs=_trace_errs, trace_phi=_trace_phi, trace_J=_trace_J;
 }
@@ -431,6 +433,32 @@ void NLP_Traced::clear() {
 
 void NLP_Traced::evaluate(arr& phi, arr& J, const arr& x) {
   P->evaluate(phi, J, x);
+
+#if 1
+  if(!evals){
+    std::tie(featureNames, featureBlocks) = P->getFeatureInfo();
+    uint featureBlockN = rai::max(featureBlocks.col(0));
+    featureBlockT = rai::max(featureBlocks.col(1));
+    log_file = ofstream("nlp_log.csv");
+    featureNames.write(log_file," ", "  ", "");
+    log_file <<endl;
+  }
+  arr err = zeros(featureNames.N, featureBlockT+1);
+  for(uint i=0;i<phi.N;i++){
+    double phii = phi.p[i];
+    ObjectiveType type = featureTypes.p[i];
+    double e;
+    if(type==OT_f) e = phii;
+    else if(type==OT_sos) e = rai::sqr(phii);
+    else if(type==OT_ineq && phii>0.) e = phii;
+    else if(type==OT_eq) e = fabs(phii);
+    else if(type==OT_ineqB && phii>0.) e = phii;
+    else if(type==OT_ineqP && phii>0.) e = phii;
+    err(featureBlocks(i,0), featureBlocks(i,1)) += e;
+  }
+  err = sum(err, 1);
+  log_file <<err.modRaw() <<endl;
+#endif
 
   arr errs = summarizeErrors(phi);
   if(x.nd==2){ //batch evaluation

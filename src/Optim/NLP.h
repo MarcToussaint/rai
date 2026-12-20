@@ -9,6 +9,7 @@
 #pragma once
 
 #include "../Core/array.h"
+#include "../Core/util.h"
 
 //===========================================================================
 
@@ -62,6 +63,9 @@ struct NLP : rai::NonCopyable {
   // optional: return some info on the problem and the last evaluation, potentially with display
   virtual void report(ostream& os, int verbose, const char* msg=0);
 
+  // optional: return names and block-structure of features
+  virtual std::tuple<StringA, uintA> getFeatureInfo() { return std::tuple<StringA, uintA>(); }
+
   //-- utilities
   shared_ptr<NLP> ptr() { return shared_ptr<NLP>(this, [](NLP*) {}); }
   virtual double eval_scalar(arr& g, arr& H, const arr& x);
@@ -79,7 +83,6 @@ struct NLP : rai::NonCopyable {
   bool is_unconstrained(){
     for(ObjectiveType& t:featureTypes) if(t==OT_eq || t==OT_ineq || t==OT_ineqB) return false;
     return true;
-    // return get_numOfType(OT_ineq)==0 && get_numOfType(OT_ineqB)==0 && get_numOfType(OT_eq)==0;
   }
   arr summarizeErrors(const arr& phi);
   // X is a batch/population of points; returns a matrix phi, and degree 3 tensor
@@ -135,7 +138,13 @@ struct NLP_Traced : NLP {
   bool trace_phi = false;
   bool trace_J = false;
 
+  StringA featureNames;
+  uintA featureBlocks;
+  uint featureBlockT;
+  std::ofstream log_file;
+
   NLP_Traced(const shared_ptr<NLP>& P);
+  ~NLP_Traced();
 
   void setTracing(bool _trace_x, bool _trace_errs, bool _trace_phi, bool _trace_J);
   void clear();

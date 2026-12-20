@@ -99,16 +99,17 @@ void ManipulationHelper::setup_point_to_point_motion(rai::Configuration& C, cons
   }
 }
 
-void ManipulationHelper::add_stable_frame(rai::JointType type, const char* parent, const char* name, const char* originName, rai::Frame* originFrame, double markerSize) {
+rai::Frame* ManipulationHelper::add_stable_frame(rai::JointType type, const char* parent, const char* name, const char* originName, rai::Frame* originFrame, double markerSize) {
   rai::Frame* f = k().addFrameDof(name, parent, type, true, originName, originFrame);
   if(markerSize>0.){
     f->setShape(rai::ST_marker, {.1});
     f->setColor({1., 0., 1.});
   }
-  if(f->joint){
-    f->joint->sampleSdv=1.;
-    f->joint->setRandom(k().timeSlices.d1, 0);
-  }
+  // if(f->joint){
+  //   f->joint->sampleSdv=1.;
+  //   f->joint->setRandom(k().timeSlices.d1, 0);
+  // }
+  return f;
 }
 
 void ManipulationHelper::grasp_top_box(double time, const char* gripper, const char* obj, str grasp_direction) {
