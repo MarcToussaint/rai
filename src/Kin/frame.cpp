@@ -855,12 +855,7 @@ rai::Frame& rai::Frame::setJoint(rai::JointType jointType, const arr& limits, co
   if(jointType != JT_none) {
     new Joint(*this, jointType);
   }
-  if(limits.N) {
-    joint->limits = limits;
-    CHECK_EQ(joint->limits.N, 2*joint->dim, "joint limits need to have size 2*dim");
-    joint->limits.reshape(2, joint->dim);
-    for(uint i=0;i<joint->limits.d1;i++) CHECK_LE(joint->limits(0,i), joint->limits(1,i), "limits are not lower-equal: " <<limits);
-  }
+  if(limits.N) setJointLimits(limits);
   if(axis.N) {
     CHECK_EQ(joint->type, JT_hinge, "");
     CHECK_EQ(axis.N, 3, "");
@@ -873,6 +868,15 @@ rai::Frame& rai::Frame::setJoint(rai::JointType jointType, const arr& limits, co
   if(mimic) {
     joint->setMimic(mimic->joint);
   }
+  return *this;
+}
+
+rai::Frame& rai::Frame::setJointLimits(const arr& limits) {
+  CHECK(joint, "a frame needs to be a joint");
+  joint->limits = limits;
+  CHECK_EQ(joint->limits.N, 2*joint->dim, "joint limits need to have size 2*dim");
+  joint->limits.reshape(2, joint->dim);
+  for(uint i=0;i<joint->limits.d1;i++) CHECK_LE(joint->limits(0,i), joint->limits(1,i), "limits are not lower-equal: " <<limits);
   return *this;
 }
 
@@ -1007,7 +1011,7 @@ void rai::Frame::setAutoLimits() {
     }else{
       joint->limits = { -10., -10., 10., 10. };
     }
-    if(jointType==JT_transXYPhi) joint->limits.append({-RAI_2PI, RAI_2PI});
+    if(jointType==JT_transXYPhi){ joint->limits.insert(2,-RAI_2PI); joint->limits.insert(5, RAI_2PI); }
   } else if(jointType==JT_hinge || (jointType>=JT_hingeX && jointType<=JT_hingeZ)) {
     joint->limits = {-RAI_2PI, RAI_2PI};
   } else {

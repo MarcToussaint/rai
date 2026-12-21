@@ -156,10 +156,11 @@ std::tuple<StringA, uintA> KOMO_NLP::getFeatureInfo(){
     for(GroundedObjective* ob: c->groundings) {
       uint d = ob->feat->dim(ob->frames);
       int i = ob->objId;
-      uint t = ob->timeSlices.last();
+      int t = ob->timeSlices.last();
+      if(t<0) t=0;
       CHECK_EQ(i, names.N, "");
       for(uint j=0; j<d; j++) {
-        blocks.append(uintA{names.N, t});
+        blocks.append(uintA{names.N, uint(t)});
       }
       M += d;
     }

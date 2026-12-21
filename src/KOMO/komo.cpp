@@ -759,7 +759,7 @@ rai::Frame* KOMO::addContact_WithPoaFrame(const arr& times, str obj, str from, d
   arr poa = origin.pos.getArr(); //.5*(finger->getPosition() + obj->getPosition());
   arr force = origin.rot.getZ().getArr(); //obj->getPosition() - finger->getPosition());
   force *= init_objMass*9.81;
-  addForceExchangeDofs(times, f_poa, obj, from, rai::FXT_poa, poa, force);
+  addForceExchangeDofs(times, poa_name, obj, from, rai::FXT_poa, poa, force);
 
   //-- constraints to make poa frames and force exchange consistent
   addObjective(times, make_shared<F_fex_POAAtFrame>(), {obj, from, poa_name}, OT_eq, {1e1});
@@ -823,10 +823,10 @@ rai::Frame* KOMO::addContactForceFrame(const arr& times, str obj, str from, doub
   // arr force = origin.rot.getZ().getArr(); //obj->getPosition() - finger->getPosition());
   // force *= init_objMass*9.81;
   if(obj_com_frame.N){
-    addForceExchangeDofs(times, f_poa, obj_com_frame, from, rai::FXT_forceZ, init_poa, init_force, 4.*length(init_force));
+    addForceExchangeDofs(times, poa_name, obj_com_frame, from, rai::FXT_forceZ, init_poa, init_force, 4.*length(init_force));
     // addObjective(times, make_shared<F_fex_Force>(), {obj_com_frame, from}, OT_sos, {1e-2});
   }else{
-    addForceExchangeDofs(times, f_poa, obj, from, rai::FXT_forceZ, init_poa, init_force, 4.*length(init_force));
+    addForceExchangeDofs(times, poa_name, obj, from, rai::FXT_forceZ, init_poa, init_force, 4.*length(init_force));
   }
 
   //constraints to make poa frames and force exchange consistent
@@ -1813,6 +1813,7 @@ rai::Frame* KOMO::addFrameDof(const char* name, const char* parent,
   Frame* f0=0;
   for(uint s=0; s<timeSlices.d0; s++) { //apply switch on all configurations!
     Frame* f = pathConfig.addFrame(name, 0, 0, false);
+    f->time = (int(s)-int(k_order))*tau;
     Frame* p = 0;
     if(p0){
       p=timeSlices(s, p0->ID);
@@ -1854,6 +1855,7 @@ rai::Frame* KOMO::addFrameDof(const char* name, const char* parent,
     }
     f->setShape(ST_marker, {.05});
     if(!f0) f0=f;
+    else f->prev = F.last();
     F.append(f);
   }
 
@@ -1893,15 +1895,15 @@ void KOMO::initFrameDof(rai::Frame* f, rai::Frame* q0Frame){
   // if(!boundCheck(f->joint->q0, f->joint->limits)) LOG(-1) <<"creation config is out of autoLimits!";
 }
 
-void KOMO::addForceExchangeDofs(const arr& times, Frame* fpoa, const char* onto, const char* from,
+void KOMO::addForceExchangeDofs(const arr& times, const char* poa, const char* onto, const char* from,
                                 rai::ForceExchangeType type, const arr& initPoa, const arr& initForce, double scale){
-  //skip doing it in world at all...
+  uint poaId = (poa?_getFrame(poa)->ID : 0);
   uint ontoId = _getFrame(onto)->ID;
   uint fromId = _getFrame(from)->ID;
   int sStart, sEnd;
   conv_times2steps(sStart, sEnd, times, stepsPerPhase, T, 0, 0);
   for(int s=sStart; s<=sEnd; s++) {
-    rai::Frame *p = (fpoa ? timeSlices(k_order+s, fpoa->ID) : 0);
+    rai::Frame *p = (poa ? timeSlices(k_order+s, poaId) : 0);
     rai::Frame *a = timeSlices(k_order+s, ontoId);
     rai::Frame *b = timeSlices(k_order+s, fromId);
     rai::ForceExchangeDof* ex = new ForceExchangeDof(p, *a, *b, type);
@@ -2159,7 +2161,7 @@ double conv_step2time(int step, uint stepsPerPhase) {
 void conv_times2steps(int& fromStep, int& toStep, const arr& times, int stepsPerPhase, uint T,
                       int deltaFromStep, int deltaToStep) {
   //interpret times as always, single slice, interval, or tuples
-  double fromTime=0, toTime=-1.;
+  double fromTime=0, toTime=double(T);
   if(!times || !times.N) {
   } else if(times.N==1) {
     fromTime = toTime = times(0);
@@ -2176,16 +2178,16 @@ void conv_times2steps(int& fromStep, int& toStep, const arr& times, int stepsPer
   CHECK_GE(stepsPerPhase, 0, "");
 
   //convert to steps
-  fromStep = (fromTime<0.?T-1:conv_time2step(fromTime, stepsPerPhase));
-  toStep   = (toTime<0.?T-1:conv_time2step(toTime, stepsPerPhase));
-
-  //account for deltas
-  if(deltaFromStep) fromStep+=deltaFromStep;
-  if(deltaToStep) toStep+=deltaToStep;
+  fromStep = conv_time2step(fromTime, stepsPerPhase); //(fromTime<0.?T-1:conv_time2step(fromTime, stepsPerPhase));
+  toStep   = conv_time2step(toTime, stepsPerPhase); //(toTime<0.?T-1:conv_time2step(toTime, stepsPerPhase));
 
   //clip
   if(fromStep<0) fromStep=0;
   if(toStep>=(int)T && T>0) toStep=T-1;
+
+  //account for deltas
+  if(deltaFromStep) fromStep+=deltaFromStep;
+  if(deltaToStep) toStep+=deltaToStep;
 }
 
 intA conv_times2tuples(const arr& times, uint order, int stepsPerPhase, uint T,

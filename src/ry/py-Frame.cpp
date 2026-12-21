@@ -18,6 +18,7 @@
 #include "../Gui/opengl.h"
 #include "../KOMO/skeletonSymbol.h"
 #include "../Kin/simulation.h"
+#include "../Kin/dof_forceExchange.h"
 
 //void checkView(shared_ptr<rai::Frame>& self, bool recopyMeshes=false){
 //  if(self->C.hasView()){
@@ -41,6 +42,7 @@ void init_Frame(pybind11::module& m) {
   .def("setRelativeRotationMatrix", &rai::Frame::setRelativeRotationMatrix, "")
   .def("setJoint", &rai::Frame::setJoint, "", pybind11::arg("jointType"), pybind11::arg("limits")=arr{}, pybind11::arg("axis")=arr{}, pybind11::arg("scale")=1., pybind11::arg("mimic")=(rai::Frame*)0)
   .def("setJointState", &rai::Frame::setJointState, "")
+  .def("setJointLimits", &rai::Frame::setJointLimits, pybind11::return_value_policy::reference, "")
   .def("setJointSampleStdDev", &rai::Frame::setJointSampleStdDev, "")
   .def("setContact", &rai::Frame::setContact, "")
   .def("setMass", &rai::Frame::setMass, "", pybind11::arg("mass"), pybind11::arg("inertiaMatrix")=arr{})
@@ -283,6 +285,16 @@ void init_enums(pybind11::module& m) {
   ENUMVAL(rai::SY, stableOnY)
   ENUMVAL(rai::SY, end)
   ;
+
+  pybind11::enum_<rai::JointType>(m, "FET")
+      ENUMVAL(rai::FET, none)
+      ENUMVAL(rai::FET, poa)
+      ENUMVAL(rai::FET, wrench)
+      ENUMVAL(rai::FET, force)
+      ENUMVAL(rai::FET, forceZ)
+      ENUMVAL(rai::FET, poaOnly)
+      ;
+
 #undef ENUMVAL
 
 #define ENUMVAL(x) .value(#x, rai::Simulation::_##x)

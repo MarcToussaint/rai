@@ -91,7 +91,17 @@ void init_KOMO(pybind11::module& m) {
   }, "complicated...",
   pybind11::arg("name"), pybind11::arg("parent"), pybind11::arg("jointType"), pybind11::arg("stable"), pybind11::arg("originFrameName")=nullptr, pybind11::arg("originFrame")=nullptr, pybind11::keep_alive<0, 1>()) //returned frame is owned by self
 
-  .def("addContact_WithPoaFrame", &KOMO::addContact_WithPoaFrame, pybind11::return_value_policy::reference, "",
+  .def("addForceExchangeDofs", &KOMO::addForceExchangeDofs, "",
+           pybind11::arg("times"),
+           pybind11::arg("poa"),
+           pybind11::arg("onto"),
+           pybind11::arg("from"),
+           pybind11::arg("type"),
+           pybind11::arg("initPoa"),
+           pybind11::arg("initForce"),
+           pybind11::arg("scale"))
+
+  .def("OBSOLETE_addContact_WithPoaFrame", &KOMO::addContact_WithPoaFrame, pybind11::return_value_policy::reference, "",
        pybind11::arg("time"),
        pybind11::arg("obj"),
        pybind11::arg("from"),
