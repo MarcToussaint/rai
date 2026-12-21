@@ -20,7 +20,6 @@
 
 #undef RAI_PARAM
 
-void KOMO_null_deleter(KOMO*) {}
 
 /* Explanation: The python user implement a derivation of the nlp.NLP template class, which is defined in the separate nlp.py
  * that ensures that the class has methods "getDimension, getFeatureTypes, getBounds, evaluate, report"
@@ -158,12 +157,13 @@ void init_Optim(pybind11::module& m) {
   .def("summarizeErrors", &NLP::summarizeErrors,
     "convert an evaluation phi to errors, i.e. (f,sos,ineq,eq) costs and constraint violations", pybind11::arg("phi"))
 
-  .def("as_KOMO", [](std::shared_ptr<NLP>& self) {
-    shared_ptr<rai::KOMO_NLP> komo = std::dynamic_pointer_cast<rai::KOMO_NLP>(self);
-    if(komo) return std::shared_ptr<KOMO>(&komo->komo, &KOMO_null_deleter);
-    return std::shared_ptr<KOMO>();
-  },
+  .def("as_KOMO", [](NLP& self) -> KOMO* {
+    rai::KOMO_NLP* komo = dynamic_cast<rai::KOMO_NLP*>(&self);
+    if(komo) return &komo->komo;
+    return nullptr;
+  }, return_by_ref,
    "in case this is an NLP defined via KOMO, returns the KOMO object; otherwise returns None")
+   //no keep_alive here: the returned KOMO is usually the Python object that created this NLP (KOMO.nlp keeps it alive) -> keep_alive would create a reference cycle that is never collected
 
 
   .def("aug_lag", [](std::shared_ptr<NLP>& self, double muSquaredPenalty=-1., double muLogBarrier=-1.) {

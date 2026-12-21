@@ -936,7 +936,7 @@ String& String::printf(const char* format, ...) {
 }
 
 /// shorthand for the !strcmp command
-bool String::operator==(const char* s) const { return p && !strcmp(p, s); }
+bool String::operator==(const char* s) const { return p && s && !strcmp(p, s); }
 /// shorthand for the !strcmp command
 bool String::operator==(const String& s) const { if(!N && !s.N) return true;  return p && s.p && (!strcmp(p, s.p)); }
 bool String::operator!=(const char* s) const { return !operator==(s); }

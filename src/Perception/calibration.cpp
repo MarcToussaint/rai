@@ -155,15 +155,15 @@ void komo_calibrate(Configuration& C, const intAA& ids, const arrA& pts, const a
   KOMO komo(CS.C, ids.d0, 1, 0, false);
 
   //-- add objectives for each data point
-  for(uint t=0;t<ids.d0;t++){
+  for(uint t=0;t<ids.d0;t++){ //times
     if(exclude_times.contains(t)) continue;
-    for(uint c=0;c<ids.d1;c++){
+    for(uint c=0;c<ids.d1;c++){ //cameras
       CHECK_EQ(ids(t,c).N, pts(t,c).d0, "");
-      for(uint i=0;i<ids(t,c).N;i++){
+      for(uint i=0;i<ids(t,c).N;i++){ //arucos
         uint a = ids(t,c)(i);
         if(CS.arucos(a)){
           for(uint j=0;j<4;j++){ //corners
-            arr p = pts(t,c)(i,j,{});
+            arr p = pts(t,c)(i,j,{}).copy();
             undistort_point(p, CS.Fxycxy(c), CS.Distortion(c));
             komo.addObjective({t+1.}, make_shared<F_PointView>(p, CS.Fxycxy(c)), { STRING("arc_"<<a <<"_" <<j), CS.cams(c)->name }, OT_sos, {1e2});
           }
@@ -227,28 +227,28 @@ void komo_calibrate(Configuration& C, const intAA& ids, const arrA& pts, const a
     auto fil = ofstream("calib_arucos.yml");
     for(auto ar:CS.arucos) if(ar){
         Frame *f = komo.timeSlices(0, ar->ID);
-        fil <<"   Edit(" <<ar->name <<"): { aruco_id: " <<ar->ats->getFlex<uint>("aruco_id") <<", Q: " <<f->parent->get_Q() * f->get_Q() <<" } #calib: " <<f->get_Q().diffZero() <<endl;
+        fil <<"Edit(" <<ar->name <<"): { aruco_id: " <<ar->ats->getFlex<uint>("aruco_id") <<", Q: " <<f->parent->get_Q() * f->get_Q() <<" } #calib: " <<f->get_Q().diffZero() <<endl;
       }
   }
   if(calibrate_cams){
     auto fil = ofstream("calib_cams.yml");
     for(auto c:CS.cams){
       Frame *f = komo.timeSlices(0, c->ID);
-      fil <<"   Edit(" <<c->name <<"): { Q: " <<f->parent->get_Q() * f->get_Q() <<" } #calib: " <<f->get_Q().diffZero() <<endl;
+      fil <<"Edit(" <<c->name <<"): { Q: " <<f->parent->get_Q() * f->get_Q() <<" } #calib: " <<f->get_Q().diffZero() <<endl;
     }
   }
   if(calibrate_joints){
     auto fil = ofstream("calib_joints.yml");
     for(Frame* f_org:CS.calibs_joints){
       Frame *f = komo.timeSlices(0, f_org->ID);
-      fil <<"   Edit(" <<f->parent->name <<"): { pose: " <<f->parent->get_Q() * f->get_Q() <<" } #calib: " <<f->joint->get_q()*180./RAI_PI <<"deg" <<endl;
+      fil <<"Edit(" <<f->parent->name <<"): { pose: " <<f->parent->get_Q() * f->get_Q() <<" } #calib: " <<f->joint->get_q()*180./RAI_PI <<"deg" <<endl;
     }
   }
   if(calibrate_objPoses){
     auto fil = ofstream("calib_box.yml");
     for(uint s=0;s<komo.timeSlices.d0;s++){
       Frame* f = komo.timeSlices(s, obj->ID);
-      fil <<"   Edit(" <<f->name <<"(obj_base)): { Q: " <<f->get_Q() <<" }" <<endl;
+      fil <<"Edit(" <<f->name <<"(obj_base)): { Q: " <<f->get_Q() <<" }" <<endl;
     }
   }
 

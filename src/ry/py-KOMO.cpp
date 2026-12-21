@@ -46,17 +46,15 @@ void init_KOMO(pybind11::module& m) {
        pybind11::arg("kOrder")
        )
   .def("clearObjectives", &KOMO::clearObjectives)
-  // .def("getConfig",  [](std::shared_ptr<KOMO>& self) { return std::shared_ptr<rai::Configuration>(&(self->world), &Config_null_deleter); }, "")
-  .def("getConfig",  [](std::shared_ptr<KOMO>& self) { return std::shared_ptr<rai::Configuration>(&(self->pathConfig), &Config_null_deleter); }, "", pybind11::keep_alive<0, 1>()) //returned config is owned by self
-  .def("getFrame",  [](std::shared_ptr<KOMO>& self, const std::string& frameName, double phaseTime) {
-    uint t = conv_time2step(phaseTime, self->stepsPerPhase);
-    rai::Frame* f = self->timeSlices(self->k_order+t, self->world.getFrame(frameName.c_str(), true)->ID);
-    return std::shared_ptr<rai::Frame>(f, &null_deleter);
-  }, "",  pybind11::arg("frameName"), pybind11::arg("phaseTime"), pybind11::keep_alive<0, 1>()) //returned frame is owned by self
+  .def("getConfig",  [](KOMO& self) { return &self.pathConfig; }, return_by_ref, "", pybind11::keep_alive<0, 1>()) //returned config is owned by self
+  .def("getFrame",  [](KOMO& self, const std::string& frameName, double phaseTime) {
+    uint t = conv_time2step(phaseTime, self.stepsPerPhase);
+    return self.timeSlices(self.k_order+t, self.world.getFrame(frameName.c_str(), true)->ID);
+  }, return_by_ref, "",  pybind11::arg("frameName"), pybind11::arg("phaseTime"), pybind11::keep_alive<0, 1>()) //returned frame is owned by self
 
   //-- add objectives
-  .def("addObjective", [](std::shared_ptr<KOMO>& self, const arr& times, const FeatureSymbol& feature, const StringA& frames, const ObjectiveType& type, const arr& scale, const arr& target, int order) {
-    self->addObjective(times, feature, frames, type, scale, target, order);
+  .def("addObjective", [](KOMO& self, const arr& times, const FeatureSymbol& feature, const StringA& frames, const ObjectiveType& type, const arr& scale, const arr& target, int order) {
+    self.addObjective(times, feature, frames, type, scale, target, order);
   },
   "central method to define objectives in the KOMO NLP:"
   "\n* times: the time intervals (subset of configurations in a path) over which this feature is active (irrelevant for IK)"
@@ -85,10 +83,9 @@ void init_KOMO(pybind11::module& m) {
   .def("addRigidSwitch", &KOMO::addRigidSwitch, "", pybind11::arg("times"), pybind11::arg("frames"), pybind11::arg("noJumpStart")=true)
   .def("addModeSwitch", &KOMO::addModeSwitch, "", pybind11::arg("times"), pybind11::arg("newMode"), pybind11::arg("frames"), pybind11::arg("firstSwitch")=true)
 
-  .def("addFrameDof", [](shared_ptr<KOMO>& self, const char* name, const char* parent, rai::JointType jointType, bool stable, const char* initName, rai::Frame* initFrame) {
-    rai::Frame* f = self->addFrameDof(name, parent, jointType, stable, initName, initFrame);
-    return shared_ptr<rai::Frame>(f, &null_deleter); //giving it a non-sense deleter!
-  }, "complicated...",
+  .def("addFrameDof", [](KOMO& self, const char* name, const char* parent, rai::JointType jointType, bool stable, const char* initName, rai::Frame* initFrame) {
+    return self.addFrameDof(name, parent, jointType, stable, initName, initFrame);
+  }, return_by_ref, "complicated...",
   pybind11::arg("name"), pybind11::arg("parent"), pybind11::arg("jointType"), pybind11::arg("stable"), pybind11::arg("originFrameName")=nullptr, pybind11::arg("originFrame")=nullptr, pybind11::keep_alive<0, 1>()) //returned frame is owned by self
 
   .def("addForceExchangeDofs", &KOMO::addForceExchangeDofs, "",
@@ -101,7 +98,7 @@ void init_KOMO(pybind11::module& m) {
            pybind11::arg("initForce"),
            pybind11::arg("scale"))
 
-  .def("OBSOLETE_addContact_WithPoaFrame", &KOMO::addContact_WithPoaFrame, pybind11::return_value_policy::reference, "",
+  .def("OBSOLETE_addContact_WithPoaFrame", &KOMO::addContact_WithPoaFrame, return_by_ref, "",
        pybind11::arg("time"),
        pybind11::arg("obj"),
        pybind11::arg("from"),
@@ -109,7 +106,7 @@ void init_KOMO(pybind11::module& m) {
        pybind11::arg("init_objMass"),
        pybind11::arg("init_POAdist"))
 
-  .def("addContactForceFrame", &KOMO::addContactForceFrame, pybind11::return_value_policy::reference, "",
+  .def("addContactForceFrame", &KOMO::addContactForceFrame, return_by_ref, "",
        pybind11::arg("times"),
        pybind11::arg("obj"),
        pybind11::arg("from"),
@@ -136,18 +133,18 @@ void init_KOMO(pybind11::module& m) {
   .def("initPhaseWithDofsPath", &KOMO::initPhaseWithDofsPath, "", pybind11::arg("t_phase"), pybind11::arg("dofIDs"), pybind11::arg("path"), pybind11::arg("autoResamplePath")=false)
 
   //-- NLP
-  .def("nlp", &KOMO::nlp, "return the problem NLP")
+  .def("nlp", &KOMO::nlp, "return the problem NLP", pybind11::keep_alive<0, 1>()) //returned NLP stores a reference to self
 
   //-- read out
-  .def("getT", [](std::shared_ptr<KOMO>& self) { return self->T; }, "")
+  .def("getT", [](KOMO& self) { return self.T; }, "")
   .def("getFrameState", &KOMO::getConfiguration_X, "")
   .def("getPath", &KOMO::getPath, "get path for selected dofs (default: all original config dofs)", pybind11::arg("dofIndices")=uintA{})
   // .def("getPath", &KOMO::getPath_qOrg, "")
   .def("getPath_qAll",  &KOMO::getPath_qAll, "")
   .def("getPathFrames", &KOMO::getPath_X, "")
   .def("getPathTau", &KOMO::getPath_tau, "")
-  .def("getForceInteractions", [](std::shared_ptr<KOMO>& self) {
-    rai::Graph G = self->pathConfig.reportForces();
+  .def("getForceInteractions", [](KOMO& self) {
+    rai::Graph G = self.pathConfig.reportForces();
     return graph2list(G);
   })
 
@@ -159,7 +156,7 @@ void init_KOMO(pybind11::module& m) {
        pybind11::arg("plotOverTime") = false,
        pybind11::arg("sortByError") = true)
 
-  .def("getFeatureNames", [](std::shared_ptr<KOMO>& self) { return self->featureNames; },
+  .def("getFeatureNames", [](KOMO& self) { return self.featureNames; },
   "(This is to be passed to the NLP_Solver when needed.) returns a long list of features (per time slice!)")
 
   .def("info_objectiveErrorTraces", &KOMO::info_objectiveErrorTraces, "return a TxO, for O objectives")
@@ -169,10 +166,10 @@ void init_KOMO(pybind11::module& m) {
 
   //-- update
   .def("updateRootObjects", &KOMO::updateRootObjects, "update root frames (without parents) within all KOMO configurations", pybind11::arg("config"))
-  .def("getSubProblem", [](std::shared_ptr<KOMO>& self, uint phase) {
+  .def("getSubProblem", [](KOMO& self, uint phase) {
     auto C = make_shared<rai::Configuration>();
     arr q0, q1;
-    self->getSubProblem(phase, *C, q0, q1);
+    self.getSubProblem(phase, *C, q0, q1);
     return pybind11::make_tuple(C, arr2numpy(q0), arr2numpy(q1));
   },
   "return a tuple of (configuration, start q0, end q1) for given phase of this komo problem",
@@ -185,7 +182,7 @@ void init_KOMO(pybind11::module& m) {
   .def("view_close",  &KOMO::view_close)
   .def("set_viewer",  &KOMO::set_viewer)
   .def("get_viewer",  &KOMO::get_viewer)
-  .def("animateOptimization", [](std::shared_ptr<KOMO>& self, int verbose){ self->opt.animateOptimization=verbose; }, "", pybind11::arg("verbose") = 1)
+  .def("animateOptimization", [](KOMO& self, int verbose){ self.opt.animateOptimization=verbose; }, "", pybind11::arg("verbose") = 1)
 
   ;
 

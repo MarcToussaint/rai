@@ -20,4 +20,3 @@ namespace rai {
 struct Frame;
 }
 
-void null_deleter(rai::Frame*);

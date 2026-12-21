@@ -2350,8 +2350,10 @@ Eigen::MatrixXd conv_arr2eigen(const arr& in) {
       for(uint j = 0; j<in.d1; j++)
         out(i, j) = in(i, j);
     return out;
+  } else if(in.nd == 0 && in.N==0) {
+    return Eigen::MatrixXd(0,1);
   }
-  NIY;
+  HALT("not impemented: nd=" <<in.nd);
   return Eigen::MatrixXd(1, 1);
 }
 

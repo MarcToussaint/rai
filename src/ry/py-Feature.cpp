@@ -22,8 +22,8 @@ void init_Feature(pybind11::module& m) {
 //      .def("setFrameIDs", &Feature::setFrameIDs)
 //      .def("setDiffInsteadOfVel", &Feature::setDiffInsteadOfVel)
 
-  .def("eval", [](shared_ptr<Feature>& self, shared_ptr<rai::Configuration>& C) {
-    arr val = self->eval(*C);
+  .def("eval", [](shared_ptr<Feature>& self, rai::Configuration& C) {
+    arr val = self->eval(C);
     pybind11::tuple ret(2);
     ret[0] = arr2numpy(val);
     ret[1] = arr2numpy(val.J());
@@ -45,8 +45,8 @@ void init_Feature(pybind11::module& m) {
 //    ret[1] = arr2numpy(J);
 //    return ret;
 //  })
-  .def("description", [](shared_ptr<Feature>& self, shared_ptr<rai::Configuration>& C) {
-    return self->shortTag(C->frames);
+  .def("description", [](shared_ptr<Feature>& self, rai::Configuration& C) {
+    return self->shortTag(C.frames);
   })
   ;
 }

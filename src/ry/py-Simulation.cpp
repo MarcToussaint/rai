@@ -100,12 +100,7 @@ void init_Simulation(pybind11::module& m) {
 
   .def("getState", &rai::Simulation::getState, "returns struct with 5 fields (time, q, qDot, freePos, freeVel)")
 
-  .def("getFreeFrames", [](std::shared_ptr<rai::Simulation>& self) {
-	FrameL frames = self->getFreeFrames();
-	std::vector<shared_ptr<rai::Frame>> F;
-	for(rai::Frame* f:frames) F.push_back(shared_ptr<rai::Frame>(f, &null_deleter)); //giving it a non-deleter!
-	return F;
-      }, "")
+  .def("getFreeFrames", &rai::Simulation::getFreeFrames, "")
 
   .def("setState", &rai::Simulation::setState, "", pybind11::arg("state"))
 

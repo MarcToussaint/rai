@@ -20,6 +20,8 @@
 #include <pybind11/numpy.h>
 #include <pybind11/pytypes.h>
 
+#define return_by_ref pybind11::return_value_policy::reference
+
 pybind11::dict graph2dict(const rai::Graph& G, const rai::NodeL& parents={}, bool parentsInKeys=true);
 rai::Graph dict2graph(const pybind11::dict& dict);
 
@@ -167,13 +169,13 @@ template<class T> pybind11::list arr2list(const rai::Array<T>& X) {
 
 template<class T> rai::Array<T*> list2ArrayL(const pybind11::list& X) {
   rai::Array<T*> Y(X.size());
-  for(uint i=0; i<Y.N; i++) Y.elem(i) = X[i].cast<shared_ptr<T>>().get();
+  for(uint i=0; i<Y.N; i++) Y.elem(i) = X[i].cast<T*>();
   return Y;
 }
 
 template<class T> pybind11::list ArrayL2list(const rai::Array<T*>& X) {
   pybind11::list Y(X.N);
-  for(uint i=0; i<X.N; i++) Y[i] = shared_ptr<T>(X.elem(i), [](T*){});  //giving it a nil deleter
+  for(uint i=0; i<X.N; i++) Y[i] = pybind11::cast(X.elem(i), return_by_ref);  //non-owning reference
   return Y;
 }
 
@@ -287,7 +289,7 @@ template <> struct type_caster<StringA> {
   }
 };
 
-//== FrameL -- list<shared_ptr<Frame>>
+//== FrameL -- list<Frame> (by reference, non-owning)
 template <> struct type_caster<FrameL> {
   PYBIND11_TYPE_CASTER(FrameL, _("FrameL"));
 

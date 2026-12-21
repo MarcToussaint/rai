@@ -25,8 +25,6 @@
 #include "../Geo/aruco.h"
 
 //void checkView(shared_ptr<rai::Configuration>& self){ if(self->hasView()) self->view(); }
-void null_deleter(rai::Frame*) {}
-void Config_null_deleter(rai::Configuration*) {}
 
 void init_Config(pybind11::module& m) {
 
@@ -104,24 +102,16 @@ void init_Config(pybind11::module& m) {
 
   .def(pybind11::init<>(), "initializes to an empty configuration, with no frames")
 
-  .def("clear", [](shared_ptr<rai::Configuration>& self) {
-    self->clear();
-  }, "clear all frames and additional data; becomes the empty configuration, with no frames")
+  .def("clear", &rai::Configuration::clear, "clear all frames and additional data; becomes the empty configuration, with no frames")
 
-  .def("addFile", [](shared_ptr<rai::Configuration>& self, const char* filename, const char* namePrefix) {
-    rai::Frame* f = self->addFile(filename, namePrefix);
-    return shared_ptr<rai::Frame>(f, &null_deleter);  //giving it a non-sense deleter!
-  },
+  .def("addFile", &rai::Configuration::addFile, return_by_ref,
   "add the contents of the file to C",
   pybind11::arg("filename"),
   pybind11::arg("namePrefix") = nullptr,
   pybind11::keep_alive<0, 1>() //returned frame is owned by self
       )
 
-  .def("addH5Object", [](shared_ptr<rai::Configuration>& self, const char* framename, const char* filename, int verbose) {
-        rai::Frame* f = self->addH5Object(framename, filename, verbose);
-        return shared_ptr<rai::Frame>(f, &null_deleter);  //giving it a non-sense deleter!
-      },
+  .def("addH5Object", &rai::Configuration::addH5Object, return_by_ref,
            "add the contents of the file to C",
            pybind11::arg("framename"),
            pybind11::arg("filename"),
@@ -129,21 +119,16 @@ void init_Config(pybind11::module& m) {
            pybind11::keep_alive<0, 1>() //returned frame is owned by self
            )
 
-  .def("addFrame", [](shared_ptr<rai::Configuration>& self, const std::string& name, const std::string& parent, const std::string& args) {
-    rai::Frame* f = self->addFrame(name.c_str(), parent.c_str(), args.c_str());
-    return shared_ptr<rai::Frame>(f, &null_deleter);  //giving it a non-sense deleter!
-  },
+  .def("addFrame", &rai::Configuration::addFrame, return_by_ref,
   "add a new frame to C; optionally make this a child to the given parent; use the Frame methods to set properties of the new frame",
   pybind11::arg("name"),
-  pybind11::arg("parent") = std::string(),
-  pybind11::arg("args") = std::string(),
+  pybind11::arg("parent") = "",
+  pybind11::arg("args") = "",
+  pybind11::arg("warnDuplicateName") = true,
   pybind11::keep_alive<0, 1>() //returned frame is owned by self
       )
 
-  .def("addConfigurationCopy", [](shared_ptr<rai::Configuration>& self, shared_ptr<rai::Configuration>& other, const str& prefix, double tau) {
-    rai::Frame* f = self->addConfigurationCopy(*other, prefix, tau);
-    return shared_ptr<rai::Frame>(f, &null_deleter);  //giving it a non-sense deleter!
-  }, "",
+  .def("addConfigurationCopy", &rai::Configuration::addConfigurationCopy, return_by_ref, "",
   pybind11::arg("config"),
   pybind11::arg("prefix")=str{},
   pybind11::arg("tau")=1.,
@@ -159,51 +144,29 @@ void init_Config(pybind11::module& m) {
   .def("makeMeshesSSCvx", &rai::Configuration::makeMeshesSSCvx, "",
            pybind11::arg("radius")=.005)
 
-  .def("getFrame", [](shared_ptr<rai::Configuration>& self, const std::string& frameName, bool warnIfNotExist) {
-    rai::Frame* f = self->getFrame(frameName.c_str(), warnIfNotExist);
-    return shared_ptr<rai::Frame>(f, &null_deleter);  //giving it a non-sense deleter!
-  },
+  .def("getFrame", &rai::Configuration::getFrame, return_by_ref,
   "get access to a frame by name; use the Frame methods to set/get frame properties",
   pybind11::arg("frameName"),
   pybind11::arg("warnIfNotExist")=true,
+  pybind11::arg("reverse")=false,
   pybind11::keep_alive<0, 1>() //returned frame is owned by self
       )
 
-  .def("frame", [](shared_ptr<rai::Configuration>& self, uint ID) {
-    rai::Frame* f = self->frames.elem(ID);
-    return shared_ptr<rai::Frame>(f, &null_deleter);  //giving it a nonsense deleter!
-  },
+  .def("frame", [](rai::Configuration& self, uint ID) {
+    return self.frames.elem(ID);
+  }, return_by_ref,
   "get access to a frame by index (< getFrameDimension)",
   pybind11::arg("frameID"),
   pybind11::keep_alive<0, 1>() //returned frame is owned by self
       )
 
-  .def("getFrames", [](shared_ptr<rai::Configuration>& self) {
-    std::vector<shared_ptr<rai::Frame>> F;
-    for(rai::Frame* f:self->frames) F.push_back(shared_ptr<rai::Frame>(f, &null_deleter)); //giving it a non-deleter!
-    return F;
-  })
+  .def("getFrames", [](rai::Configuration& self) { return self.frames; })
 
-  .def("getRoots", [](shared_ptr<rai::Configuration>& self) {
-    FrameL R = self->getRoots();
-    std::vector<shared_ptr<rai::Frame>> F;
-    for(rai::Frame* f:R) F.push_back(shared_ptr<rai::Frame>(f, &null_deleter)); //giving it a non-deleter!
-    return F;
-  })
+  .def("getRoots", &rai::Configuration::getRoots)
 
-  .def("getJoints", [](shared_ptr<rai::Configuration>& self) {
-    FrameL J = self->getJoints();
-    std::vector<shared_ptr<rai::Frame>> F;
-    for(rai::Frame* f:J) F.push_back(shared_ptr<rai::Frame>(f, &null_deleter)); //giving it a non-deleter!
-    return F;
-  })
+  .def("getJoints", &rai::Configuration::getJoints, "", pybind11::arg("activesOnly")=true)
 
-  .def("getShapes", [](shared_ptr<rai::Configuration>& self, bool shared_only_once) {
-        FrameL F = self->getShapes(shared_only_once);
-    std::vector<shared_ptr<rai::Frame>> _F;
-    for(rai::Frame* f:F) _F.push_back(shared_ptr<rai::Frame>(f, &null_deleter)); //giving it a non-deleter!
-    return _F;
-      }, "", pybind11::arg("shared_only_once")=true)
+  .def("getShapes", &rai::Configuration::getShapes, "", pybind11::arg("shared_only_once")=true)
 
   .def("delFrame", &rai::Configuration::delFrame, "destroy and remove a frame from C", pybind11::arg("frame"))
 
@@ -222,11 +185,11 @@ void init_Config(pybind11::module& m) {
        pybind11::arg("timeSlices_d1")=0,
        pybind11::arg("verbose")=0)
 
-  .def("setJointState", [](std::shared_ptr<rai::Configuration>& self, const arr& q, const pybind11::list& joints) {
+  .def("setJointState", [](rai::Configuration& self, const arr& q, const pybind11::list& joints) {
     if(!joints.size()) {
-      self->setJointState(q);
+      self.setJointState(q);
     } else {
-      self->setJointState(q, self->getFrames(list2arr<str>(joints)));
+      self.setJointState(q, self.getFrames(list2arr<str>(joints)));
     }
   },
   "set the joint state, optionally only for a subset of joints specified as list of joint names",
@@ -234,18 +197,14 @@ void init_Config(pybind11::module& m) {
   pybind11::arg("joints") = pybind11::list()
       )
 
-  .def("setJointStateSlice", [](shared_ptr<rai::Configuration>& self, const std::vector<double>& q, uint t) {
-    self->setJointStateSlice(as_arr(q, true), t);
-  }, "")
+  .def("setJointStateSlice", &rai::Configuration::setJointStateSlice, "", pybind11::arg("q"), pybind11::arg("t"), pybind11::arg("activesOnly")=true)
 
-  .def("getFrameNames", [](shared_ptr<rai::Configuration>& self) {
-    return StringA2strvec(self->getFrameNames());
-  },
+  .def("getFrameNames", &rai::Configuration::getFrameNames,
   "get the list of frame names"
       )
 
-  .def("getFrameDimension", [](shared_ptr<rai::Configuration>& self) {
-    return self->frames.N;
+  .def("getFrameDimension", [](rai::Configuration& self) {
+    return self.frames.N;
   },
   "get the total number of frames"
       )
@@ -254,13 +213,13 @@ void init_Config(pybind11::module& m) {
   "get the frame state as a n-times-7 numpy matrix, with a 7D pose per frame"
       )
 
-  .def("setFrameState", [](shared_ptr<rai::Configuration>& self, const std::vector<double>& X, const std::vector<std::string>& frames) {
+  .def("setFrameState", [](rai::Configuration& self, const std::vector<double>& X, const std::vector<std::string>& frames) {
     arr _X = as_arr(X, true);
     _X.reshape(_X.N/7, 7);
     if(frames.size()) {
-      self->setFrameState(_X, self->getFrames(strvec2StringA(frames)));
+      self.setFrameState(_X, self.getFrames(strvec2StringA(frames)));
     } else {
-      self->setFrameState(_X);
+      self.setFrameState(_X);
     }
   },
   "set the frame state, optionally only for a subset of frames specified as list of frame names",
@@ -268,13 +227,13 @@ void init_Config(pybind11::module& m) {
   pybind11::arg("frames") = std::vector<std::string>()
       )
 
-  .def("setFrameState", [](shared_ptr<rai::Configuration>& self, const pybind11::array& X, const std::vector<std::string>& frames) {
+  .def("setFrameState", [](rai::Configuration& self, const pybind11::array& X, const std::vector<std::string>& frames) {
     arr _X = numpy2Array<double>(X);
     _X.reshape(_X.N/7, 7);
     if(frames.size()) {
-      self->setFrameState(_X, self->getFrames(strvec2StringA(frames)));
+      self.setFrameState(_X, self.getFrames(strvec2StringA(frames)));
     } else {
-      self->setFrameState(_X);
+      self.setFrameState(_X);
     }
   },
   "set the frame state, optionally only for a subset of frames specified as list of frame names",
@@ -282,7 +241,7 @@ void init_Config(pybind11::module& m) {
   pybind11::arg("frames") = std::vector<std::string>()
       )
 
-//  .def("feature", [](shared_ptr<rai::Configuration>& self, FeatureSymbol featureSymbol, const std::vector<std::string>& frameNames, const std::vector<double>& scale, const std::vector<double>& target, int order) {
+//  .def("feature", [](rai::Configuration& self, FeatureSymbol featureSymbol, const std::vector<std::string>& frameNames, const std::vector<double>& scale, const std::vector<double>& target, int order) {
 //    return symbols2feature(featureSymbol, strvec2StringA(frameNames), *self, arr(scale, true), arr(target, true), order);
 //  },
 //  "create a feature (a differentiable map from joint state to a vector space), as they're typically used for IK or optimization. See the dedicated tutorial for details. "
@@ -295,8 +254,8 @@ void init_Config(pybind11::module& m) {
 //    pybind11::arg("order")=-1
 //    )
 
-  .def("eval", [](shared_ptr<rai::Configuration>& self, FeatureSymbol fs, const StringA& frames, const arr& scale, const arr& target, int order) {
-    arr y = self->eval(fs, frames, scale, target, order);
+  .def("eval", [](rai::Configuration& self, FeatureSymbol fs, const StringA& frames, const arr& scale, const arr& target, int order) {
+    arr y = self.eval(fs, frames, scale, target, order);
     return pybind11::make_tuple(arr2numpy(y), arr2numpy(y.J()));
   }, "evaluate a feature -- see https://marctoussaint.github.io/robotics-course/tutorials/features.html",
   pybind11::arg("featureSymbol"),
@@ -306,44 +265,42 @@ void init_Config(pybind11::module& m) {
   pybind11::arg("order")=-1
       )
 
-  .def("selectJointsBySubtree", [](shared_ptr<rai::Configuration>& self, const std::shared_ptr<rai::Frame>& root){ self->selectJointsBySubtrees(FrameL{root.get()}); }, "",
+  .def("selectJointsBySubtree", [](rai::Configuration& self, rai::Frame* root){ self.selectJointsBySubtrees(FrameL{root}); }, "",
        pybind11::arg("root")
        )
 
-  .def("selectJoints", [](shared_ptr<rai::Configuration>& self, const std::vector<std::string>& jointNames, bool notThose) {
-    self->selectJointsByName(strvec2StringA(jointNames), notThose);
-  },
+  .def("selectJoints", &rai::Configuration::selectJointsByName,
   "redefine what are considered the DOFs of this configuration: only joints listed in jointNames are considered \
 part of the joint state and define the number of DOFs",
   pybind11::arg("jointNames"),
   pybind11::arg("notThose") = false
       )
 
-  .def("attach", [](shared_ptr<rai::Configuration>& self, const std::string& frame1, const std::string& frame2) {
-    self->attach(frame1.c_str(), frame2.c_str());
+  .def("attach", [](rai::Configuration& self, const std::string& frame1, const std::string& frame2) {
+    self.attach(frame1.c_str(), frame2.c_str());
   },
   "change the configuration by creating a rigid joint from frame1 to frame2, adopting their current \
 relative pose. This also breaks the first joint that is parental to frame2 and reverses the \
 topological order from frame2 to the broken joint"
       )
 
-  .def("computeCollisions", [](shared_ptr<rai::Configuration>& self) {
-    self->ensure_proxies(false);
+  .def("computeCollisions", [](rai::Configuration& self) {
+    self.ensure_proxies(false);
   },
   "[should be obsolete; getCollision* methods auto ensure proxies] call the broadphase collision engine (SWIFT++ or FCL) to generate the list of collisions (or near proximities) \
 between all frame shapes that have the collision tag set non-zero"
       )
 
-  .def("getCollisions", [](shared_ptr<rai::Configuration>& self, double belowMargin) {
-    self->ensure_proxies(true, rai::_broadPhaseOnly);
+  .def("getCollisions", [](rai::Configuration& self, double belowMargin) {
+    self.ensure_proxies(true, rai::_broadPhaseOnly);
 
     pybind11::list ret;
-    for(const rai::Proxy& p: self->proxies) {
+    for(const rai::Proxy& p: self.proxies) {
       CHECK(p.collision, "");
       if(p.d<=belowMargin){
         pybind11::tuple tuple(3);
-        tuple[0] = self->frames(p.A)->name.p;
-        tuple[1] = self->frames(p.B)->name.p;
+        tuple[0] = self.frames(p.A)->name.p;
+        tuple[1] = self.frames(p.B)->name.p;
         tuple[2] = p.d;
         ret.append(tuple);
       }
@@ -363,15 +320,15 @@ To get really precise distances and penetrations use the FS.distance feature wit
   //.def("getCollisionFree", &rai::Configuration::getCollisionFree,
   //     "returns if the configuration is collision free (binary collision check, using FCL only; collidable objects need to have contact flag)")
 
-  .def("getCollidablePairs", [](shared_ptr<rai::Configuration>& self) {
-    return rai::framesToNames(self->getCollidablePairs());
+  .def("getCollidablePairs", [](rai::Configuration& self) {
+    return rai::framesToNames(self.getCollidablePairs());
   }, "returns the list of collisable pairs -- this should help debugging the 'contact' flag settings in a configuration")
 
   .def("getForceArrays", &rai::Configuration::getForceArrays, "")
 
-  .def("dyn_MF", [](shared_ptr<rai::Configuration>& self, const arr& q_dot){
+  .def("dyn_MF", [](rai::Configuration& self, const arr& q_dot){
         arr M,F;
-        self->dyn_MF(M, F, q_dot);
+        self.dyn_MF(M, F, q_dot);
         return pybind11::make_tuple(arr2numpy(M), arr2numpy(F));
       }, "return M and F, so that 'u = M q_ddot + F(q_dot)' for a given q_dot",
       pybind11::arg("q_dot"))
@@ -384,8 +341,8 @@ To get really precise distances and penetrations use the FS.distance feature wit
        pybind11::arg("message")=nullptr,
        pybind11::arg("offscreen")=false)
 
-  .def("view_recopyMeshes", [](shared_ptr<rai::Configuration>& self) {
-      self->get_viewer()->recopyMeshes(self->frames);
+  .def("view_recopyMeshes", [](rai::Configuration& self) {
+      self.get_viewer()->recopyMeshes(self.frames);
     }, "")
 
   .def("view_close", &rai::Configuration::view_close, "close the view")
@@ -399,16 +356,16 @@ To get really precise distances and penetrations use the FS.distance feature wit
 reloads, displays and animates the configuration whenever the file is changed"
       )
 
-  .def("animate", [](shared_ptr<rai::Configuration>& self) { self->animate(); },
+  .def("animate", [](rai::Configuration& self) { self.animate(); },
   "displays while articulating all dofs in a row")
 
   .def("animateSpline", &rai::Configuration::animateSpline,
        "animate with random spline in limits bounding box [T=#spline points]",
        pybind11::arg("T")=3)
 
-  .def("report", [](shared_ptr<rai::Configuration>& self) {
+  .def("report", [](rai::Configuration& self) {
     str s;
-    self->report(s);
+    self.report(s);
     return pybind11::str(s.p, s.N);
   }, "return a string with basic info (#frames, etc)")
 
@@ -419,7 +376,7 @@ reloads, displays and animates the configuration whenever the file is changed"
     "return as Yaml (converting the dict into yaml using libyaml in C); serial makes is json-like (e.g. as stored in .h5)",
       pybind11::arg("serial")=false)
 
-  .def("write", [](shared_ptr<rai::Configuration>& self) { rai::String str; str <<self->asDict(); return str; },
+  .def("write", [](rai::Configuration& self) { rai::String str; str <<self.asDict(); return str; },
     "return the configuration description as a str (similar to YAML), e.g. for file export")
 
   .def("writeMesh", &rai::Configuration::writeMesh,
@@ -434,7 +391,7 @@ reloads, displays and animates the configuration whenever the file is changed"
        "write all object meshes converted to convex stl in a directory",
        pybind11::arg("pathPrefix"), pybind11::arg("shrinkRadius")=-1., pybind11::arg("verbose")=1)
 
-  .def("writeURDF", [](shared_ptr<rai::Configuration>& self) { str s; self->writeURDF(s);  return pybind11::str(s.p, s.N); },
+  .def("writeURDF", [](rai::Configuration& self) { str s; self.writeURDF(s);  return pybind11::str(s.p, s.N); },
   "write the full configuration as URDF in a string, e.g. for file export")
 
   .def("writeCollada", &rai::Configuration::writeCollada,
