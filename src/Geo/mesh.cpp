@@ -687,42 +687,83 @@ void Mesh::makeArrayFormatted(double avgNormalsThreshold){
     }
   }
 
-  //-- normal smoothing
+  //== CLAUDE...
+  //-- normal smoothing (per-corner, crease-angle limited, angle-weighted)
+  // Each triangle corner l=3*i+j gets its own normal: the average of the normals of all triangles k
+  // incident to the same vertex whose normal is within the crease threshold of *its own* triangle normal,
+  // weighted by the opening angle of triangle k at that vertex. The angle weighting makes the result
+  // independent of tessellation (fans of thin slivers don't dominate), and the per-corner neighborhood
+  // keeps sharp creases sharp while still smoothing across the curved side of the vertex. Neighbor weights
+  // additionally fall off smoothly towards the crease threshold (see creaseFalloffExp).
   if(avgNormalsThreshold<1.){
-    //go through all vertices and check whether to average normals for smoothing
-    uintAA sameVertices(V.d0);
-    for(uint i=0;i<T.d0;i++){
-      for(uint j=0;j<3;j++) sameVertices(T(i,j)).append(3*i+j);
+    //soft crease falloff: a neighbor's weight decays smoothly to zero as its normal approaches the crease
+    //threshold, w *= ((dot-thr)/(1-thr))^exp -- avoids neighbors popping in/out of the average (exp=0: hard cutoff)
+    const double creaseFalloffExp = 2.;
+    //corner angles
+    arr cornerAngle(T.d0, 3);
+    for(uint i=0;i<T.d0;i++) for(uint j=0;j<3;j++){
+      rai::Vector a(V.p+3*T(i,j)), b(V.p+3*T(i,(j+1)%3)), c(V.p+3*T(i,(j+2)%3));
+      b-=a; c-=a;
+      double lb=b.length(), lc=c.length();
+      double cosA = (lb>0. && lc>0.) ? (b*c)/(lb*lc) : 1.;
+      rai::clip(cosA, -1., 1.);
+      cornerAngle(i,j) = ::acos(cosA);
     }
 
-    for(uint i=0;i<sameVertices.N;i++){
-      uintA& verts = sameVertices(i);
-      uint n = verts.N;
-      if(n<2) continue;
-      //copy to arr
-      arr ns(n, 3);
-      for(uint j=0;j<n;j++) ns[j] = rai::convert<double>(normals[verts(j)]);
-      //check if we can average all of them (all pairwise scalar products > threshold)
-      bool avg = true;
-      for(uint j=0;j<n;j++) for(uint k=j+1;k<n;k++){
-        if(scalarProduct(ns[j], ns[k])<avgNormalsThreshold){ avg=false; break; }
-      }
-      if(avg){
-        arr na = ::sum(ns, 0);
-        na /= length(na);
-        for(uint j=0;j<n;j++) normals[verts(j)] = na;
-      }else{
-        //average them pair-wise
-        for(uint j=0;j<n;j++) for(uint k=0;k<n;k++){
-          arr nj=ns[j], nk=ns[k];
-          if(scalarProduct(nj, nk)>avgNormalsThreshold){
-            arr na = nj+nk;
-            na /= length(na);
-            nj = na;
-            nk = na;
+    //corners incident to each vertex
+    uintAA vertCorners(V.d0);
+    for(uint i=0;i<T.d0;i++) for(uint j=0;j<3;j++) vertCorners(T(i,j)).append(3*i+j);
+
+    //detect planar patches: edge-connected regions of (numerically) coplanar triangles, compared against the
+    //patch's seed normal (no drift); triangles in patches of >=3 triangles keep their exact face normal.
+    //(This avoids shading streaks across planar CAD faces tessellated by long slivers, whose rim corners
+    //would otherwise be tilted by adjacent tangent fillets. 2-triangle patches are excluded as those are
+    //typically quads of a tessellated curved surface.)
+    intA patch(T.d0); patch=-1;
+    uintA patchSize;
+    {
+      const double coplanarThreshold = 1.-1e-6;
+      uintA stack;
+      for(uint s=0;s<T.d0;s++) if(patch(s)<0){
+        uint id=patchSize.N; patchSize.append(0);
+        double *ns = Tn.p+3*s;
+        patch(s)=id; stack.append(s);
+        while(stack.N){
+          uint i=stack.popLast(); patchSize(id)++;
+          for(uint j=0;j<3;j++){ //edge-neighbors: triangles at vertex T(i,j) that also contain T(i,j+1)
+            uint a=T(i,j), b=T(i,(j+1)%3);
+            for(uint m:vertCorners(a)){
+              uint k=m/3;
+              if(patch(k)>=0) continue;
+              if(T(k,0)!=b && T(k,1)!=b && T(k,2)!=b) continue;
+              double *nk = Tn.p+3*k;
+              if(ns[0]*nk[0]+ns[1]*nk[1]+ns[2]*nk[2] < coplanarThreshold) continue;
+              patch(k)=id; stack.append(k);
+            }
           }
         }
-        for(uint j=0;j<n;j++) normals[verts(j)] = ns[j];
+      }
+    }
+
+    for(uint v=0;v<V.d0;v++){
+      uintA& corners = vertCorners(v);
+      if(corners.N<2) continue;
+      for(uint l:corners){
+        uint i=l/3;
+        if(patchSize(patch(i))>=3) continue; //planar patch: keep face normal
+        double *ni = Tn.p+3*i;
+        double n[3]={0.,0.,0.};
+        for(uint m:corners){
+          uint k=m/3;
+          double *nk = Tn.p+3*k;
+          double dot = ni[0]*nk[0]+ni[1]*nk[1]+ni[2]*nk[2];
+          if(k!=i && dot < avgNormalsThreshold) continue;
+          double w = cornerAngle.p[m];
+          if(creaseFalloffExp>0. && k!=i) w *= ::pow((dot-avgNormalsThreshold)/(1.-avgNormalsThreshold), creaseFalloffExp);
+          for(uint d=0;d<3;d++) n[d] += w*nk[d];
+        }
+        double len = ::sqrt(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]);
+        if(len>1e-12) for(uint d=0;d<3;d++) normals.p[3*l+d] = n[d]/len;
       }
     }
   }

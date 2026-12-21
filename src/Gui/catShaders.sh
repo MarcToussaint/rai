@@ -1,4 +1,6 @@
-echo "#pragma once" > shaders.cxx
+echo "//*** THIS IS AUTO-GENERATED USING ./catShaders.sh ***" > shaders.cxx
+
+echo "#pragma once" >> shaders.cxx
 echo "#include <string>" >> shaders.cxx
 echo "//=============================" >> shaders.cxx
 

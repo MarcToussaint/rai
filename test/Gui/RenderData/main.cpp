@@ -152,12 +152,35 @@ void testImage(){
   cout <<"time: " <<rai::clockTime()-start <<endl;
 }
 
+void testMeshDetails(){
+  rai::Configuration C;
+  rai::Frame *f = C.addFile("$RAI_PATH/z1/z1_conv.yml");
+  // f->set_X()->appendRelativeRotationDeg(90,0,0,1);
+
+  rai::RenderData scene;
+
+  // meshes of C
+  for(rai::Frame *f:C.frames){
+    if(f->shape && f->shape->type()==rai::ST_mesh){
+      scene.add(f->ensure_X()).mesh(f->shape->mesh(), .9);
+    }
+  }
+  scene.addStandardScene();
+  OpenGL gl;
+  gl.camera.setDefault();
+  gl.camera.focusAtDist({0.,0.,.1}, 1.);
+  gl.add(&scene);
+  gl.update(true, true);
+  write_png(gl.captureImage, "z.png");
+}
+
 int main(int argc, char **argv){
   rai::initCmdLine(argc, argv);
 
   testConfig();
   testTensor();
   testImage();
+  testMeshDetails();
 
   return 0;
 }

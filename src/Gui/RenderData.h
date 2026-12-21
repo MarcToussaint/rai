@@ -40,6 +40,7 @@ struct RenderAsset{
   bool initialized=false;
   bool isTransparent=false;
   int version=-1;
+  floatA bounds; //cached local AABB of vertices (2x3: min, max), used to fit the shadow map
 
   ~RenderAsset();
   void mesh(rai::Mesh &mesh, double avgNormalsThreshold=.9);
@@ -61,6 +62,7 @@ struct RenderItem{
   double cameraDist=-1.;
   RenderType type=_solid;
   byteA flatColor;
+  bool castShadow=true; //if false, ignored when fitting the shadow map (e.g., floor)
 
   RenderItem(const rai::Transformation& _X=0, RenderType _type=_solid) : X(_X), type(_type) {}
 };

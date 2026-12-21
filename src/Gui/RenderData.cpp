@@ -227,7 +227,7 @@ void RenderData::ensureInitialized(OpenGL &gl){
     // Depth texture. Slower than a depth buffer, but you can sample it later in your shader
     glGenTextures(1, &id.shadowTexture);
     glBindTexture(GL_TEXTURE_2D, id.shadowTexture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT16, bufW, bufH, 0, GL_DEPTH_COMPONENT, GL_FLOAT, 0);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, bufW, bufH, 0, GL_DEPTH_COMPONENT, GL_FLOAT, 0);
     static GLfloat borderColor [4] = {1., 1., 1., 1.};
     glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, borderColor);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -393,11 +393,52 @@ void RenderData::glDraw(OpenGL& gl){
     if(lights.N){
       P_IC = lights(0)->getT_IC();
       T_CW = lights(0)->getT_CW();
+
+      //== CLAUDE..
+      //fit the (orthographic) light window tightly to the shadow casters: in light coordinates, a caster's
+      //shadow lies along the light direction, so the casters' xy-bounds suffice; the depth range is kept
+      if(P_IC(3,3)==1.){ //ortho mode only
+        double lo[2]={1e10,1e10}, hi[2]={-1e10,-1e10};
+        arr T_CM;
+        for(std::shared_ptr<RenderItem>& obj:items){
+          if(obj->type!=_solid || !obj->castShadow) continue;
+          RenderAsset& a = *obj->asset;
+          if(!a.vertices.N) continue;
+          if(a.bounds.N!=6){
+            floatA V = a.vertices; V.reshape(-1,3);
+            a.bounds = {V(0,0),V(0,1),V(0,2), V(0,0),V(0,1),V(0,2)};
+            for(uint i=1;i<V.d0;i++) for(uint k=0;k<3;k++){
+              if(V(i,k)<a.bounds(k)) a.bounds(k)=V(i,k);
+              if(V(i,k)>a.bounds(3+k)) a.bounds(3+k)=V(i,k);
+            }
+          }
+          T_CM = T_CW * obj->X.getMatrix();
+          for(uint c=0;c<8;c++){ //bounding box corners
+            double x[3]={ a.bounds(3*((c>>0)&1)+0), a.bounds(3*((c>>1)&1)+1), a.bounds(3*((c>>2)&1)+2) };
+            for(uint k=0;k<2;k++){
+              double y = T_CM(k,0)*x[0] + T_CM(k,1)*x[1] + T_CM(k,2)*x[2] + T_CM(k,3);
+              if(y<lo[k]) lo[k]=y;
+              if(y>hi[k]) hi[k]=y;
+            }
+          }
+        }
+        if(lo[0]<hi[0] && lo[1]<hi[1]){
+          double margin = .02*(hi[0]-lo[0]+hi[1]-lo[1]) + 1e-3;
+          double w = hi[0]-lo[0]+2.*margin, h = hi[1]-lo[1]+2.*margin;
+          double cu = .5*(lo[0]+hi[0]), cv = -.5*(lo[1]+hi[1]); //center after the first flip (y -> -y)
+          P_IC(0,0) = 2./w;  P_IC(0,3) = -2.*cu/w;
+          P_IC(1,1) = -2./h; P_IC(1,3) = 2.*cv/h;
+        }
+      }
     }
     arr Pshadow_IW = flip * P_IC * flip * T_CW;
     glUniformMatrix4fv(id.progShadow_ShadowProjection_W, 1, GL_TRUE, rai::convert<float>(Pshadow_IW).p);
 
+    //slope-scaled depth bias against shadow acne
+    glEnable(GL_POLYGON_OFFSET_FILL);
+    glPolygonOffset(2.f, 4.f);
     renderObjects(id.progShadow_ModelT_WM, sorting, _solid);
+    glDisable(GL_POLYGON_OFFSET_FILL);
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
@@ -893,6 +934,7 @@ RenderData& RenderData::addStandardScene(bool addFloor){
     m.scale(10., 10., 0.);
     m.C = floorColor;
     add().mesh(m);
+    items(-1)->castShadow = false;
   }
   return *this;
 }
